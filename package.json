@@ -1,0 +1,16 @@
+{
+  "name": "obscura-zk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Obscura ZK circuit tooling: build, prove, verify the confidential-perps margin proof.",
+  "scripts": {
+    "setup": "bash scripts/setup.sh",
+    "prove": "node scripts/prove.mjs",
+    "test": "node scripts/prove.mjs"
+  },
+  "devDependencies": {
+    "circomlib": "^2.0.5",
+    "snarkjs": "^0.7.5"
+  }
+}
