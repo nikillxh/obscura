@@ -1,5 +1,10 @@
-import { useMemo, useState, type ChangeEvent } from "react";
-import { economics, proveMargin, type Position, type ProofResult } from "./zk";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { economics, proveMargin, type Position, type ProofResult } from "@/lib/zk";
+import { connectWallet, currentAddress } from "@/lib/wallet";
+import { onChain, explorerTx } from "@/lib/contract";
+import Chart from "@/components/Chart";
 
 const DEFAULT_POS: Position = {
   size: 2,
@@ -14,18 +19,23 @@ type Status = "none" | "solvent" | "liquidatable";
 interface LogItem {
   t: string;
   kind: "info" | "ok" | "warn" | "zk";
+  href?: string;
 }
 
 const short = (s: string, head = 10, tail = 6) =>
   s.length > head + tail ? `${s.slice(0, head)}...${s.slice(-tail)}` : s;
 
-const fakeTx = (p: ProofResult) =>
-  BigInt(p.proof.pi_a?.[0] ?? "0").toString(16).padStart(64, "0").slice(0, 64);
-
 const fmt = (n: number) =>
   n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 0 });
 
-export default function App() {
+const round4 = (n: number) => Number(n.toFixed(4));
+
+const errMsg = (e: unknown) => {
+  const m = (e as Error)?.message ?? String(e);
+  return m.length > 160 ? m.slice(0, 157) + "..." : m;
+};
+
+export default function TradePage() {
   const [pos, setPos] = useState<Position>(DEFAULT_POS);
   const [mark, setMark] = useState(3142);
   const [opened, setOpened] = useState(false);
@@ -35,98 +45,123 @@ export default function App() {
   const [liquidated, setLiquidated] = useState(false);
   const [busy, setBusy] = useState<null | string>(null);
   const [wallet, setWallet] = useState<string | null>(null);
+  const [proofTx, setProofTx] = useState<string | null>(null);
   const [log, setLog] = useState<LogItem[]>([]);
 
   const eco = useMemo(() => economics(pos, mark), [pos, mark]);
 
-  const say = (t: string, kind: LogItem["kind"] = "info") =>
-    setLog((l) => [{ t, kind }, ...l].slice(0, 8));
+  useEffect(() => {
+    currentAddress().then((a) => a && setWallet(a));
+  }, []);
 
-  const setField = (k: keyof Position) => (e: ChangeEvent<HTMLInputElement>) => {
-    setPos((p) => ({ ...p, [k]: Number(e.target.value) }));
+  const say = (t: string, kind: LogItem["kind"] = "info", href?: string) =>
+    setLog((l) => [{ t, kind, href }, ...l].slice(0, 8));
+
+  const setNum = (k: keyof Position) => (n: number) => {
+    setPos((p) => ({ ...p, [k]: n }));
     setStatus("none");
     setProof(null);
+    setProofTx(null);
   };
 
-  const connect = () => {
-    const addr = "G" + Array.from({ length: 55 }, () =>
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[Math.floor(Math.random() * 32)]).join("");
-    setWallet(addr);
-    say(`wallet connected ${short(addr, 6, 4)}`, "info");
+  const connect = async () => {
+    try {
+      const addr = await connectWallet();
+      setWallet(addr);
+      say(`wallet connected ${short(addr, 6, 4)}`, "info");
+      return addr;
+    } catch (e) {
+      say(errMsg(e), "warn");
+      return null;
+    }
   };
 
   const openPosition = async () => {
-    if (!wallet) return connect();
+    let w = wallet;
+    if (!w) {
+      w = await connect();
+      if (!w) return;
+    }
     setBusy("open");
     say("generating position commitment...", "zk");
     try {
       const r = await proveMargin(pos, mark);
       setCommitment(r.commitment);
+      say("opening position on Stellar (sign in Freighter)...", "zk");
+      const hash = await onChain(w).open(r.commitment, pos.collateral);
       setOpened(true);
       setLiquidated(false);
       setStatus("none");
       setProof(null);
-      say(`position opened. commitment ${short(r.commitment)} stored on-chain`, "ok");
+      setProofTx(null);
+      say(`position opened. commitment ${short(r.commitment)} stored on-chain`, "ok", hash ? explorerTx(hash) : undefined);
     } catch (e) {
-      say(`error: ${(e as Error).message}`, "warn");
+      say(`open failed: ${errMsg(e)}`, "warn");
     } finally {
       setBusy(null);
     }
   };
 
   const proveSolvency = async () => {
+    if (!wallet || !opened) return;
     setBusy("solvent");
     say("proving solvency in-browser (Groth16 / BLS12-381)...", "zk");
     try {
       const r = await proveMargin(pos, mark);
       setProof(r);
+      setProofTx(null);
       if (commitment && r.commitment !== commitment) {
         say("commitment changed - position differs from the one on-chain", "warn");
       }
-      setStatus(r.solvent ? "solvent" : "liquidatable");
-      say(
-        r.solvent
-          ? `proof verified. SOLVENT at mark ${fmt(mark)}. size stayed hidden`
-          : `proof verified. LIQUIDATABLE at mark ${fmt(mark)}`,
-        r.solvent ? "ok" : "warn",
-      );
+      if (r.solvent) {
+        say("submitting proof to Stellar (set price, then verify)...", "zk");
+        await onChain(wallet).setPrice(mark);
+        const hash = await onChain(wallet).proveSolvent(r.proof, r.publicSignals);
+        setStatus("solvent");
+        setProofTx(hash);
+        say(`proof verified on-chain. SOLVENT at mark ${fmt(mark)}. size stayed hidden`, "ok", hash ? explorerTx(hash) : undefined);
+      } else {
+        // prove_solvent would revert (contract requires solvent == 1); the
+        // position is underwater and can be liquidated instead.
+        setStatus("liquidatable");
+        say(`proof shows LIQUIDATABLE at mark ${fmt(mark)}. solvency cannot be proven on-chain`, "warn");
+      }
     } catch (e) {
-      say(`error: ${(e as Error).message}`, "warn");
+      say(`prove failed: ${errMsg(e)}`, "warn");
     } finally {
       setBusy(null);
     }
   };
 
   const liquidate = async () => {
-    if (!proof || proof.solvent) return;
+    if (!wallet || !proof || proof.solvent) return;
     setBusy("liquidate");
-    say("submitting liquidation proof to Stellar...", "zk");
-    await new Promise((r) => setTimeout(r, 500));
-    setLiquidated(true);
-    say(`liquidated. bounty ${fmt(pos.collateral)} released to liquidator`, "ok");
-    setBusy(null);
+    say("submitting liquidation proof to Stellar (sign in Freighter)...", "zk");
+    try {
+      await onChain(wallet).setPrice(mark);
+      const hash = await onChain(wallet).liquidate(wallet, proof.proof, proof.publicSignals);
+      setLiquidated(true);
+      setProofTx(hash);
+      say(`liquidated on-chain. bounty ${fmt(pos.collateral)} released to liquidator`, "ok", hash ? explorerTx(hash) : undefined);
+    } catch (e) {
+      say(`liquidation failed: ${errMsg(e)}`, "warn");
+    } finally {
+      setBusy(null);
+    }
   };
 
   const hiddenOrOpen = opened && commitment;
 
   return (
     <div className="app">
-      <div className="grain" />
-      <header className="topbar">
-        <div className="brand">
-          <span className="mark" aria-hidden />
-          <span className="word">OBSCURA</span>
-          <span className="tag">/ ZK LEVERAGE</span>
+      <div className="controls">
+        <div className="pricepill">
+          <span className="dot" /> MARK <b>{fmt(mark)}</b>
         </div>
-        <div className="topright">
-          <div className="pricepill">
-            <span className="dot" /> MARK <b>{fmt(mark)}</b>
-          </div>
-          <button className="btn ghost" onClick={connect}>
-            {wallet ? short(wallet, 5, 4) : "CONNECT WALLET"}
-          </button>
-        </div>
-      </header>
+        <button className="btn ghost" onClick={connect}>
+          {wallet ? short(wallet, 5, 4) : "CONNECT WALLET"}
+        </button>
+      </div>
 
       <section className="hero">
         <h1>
@@ -147,6 +182,14 @@ export default function App() {
         </div>
       </section>
 
+      <section className="panel notch marketpanel">
+        <div className="phead">
+          <h2>OBSCURA-PERP</h2>
+          <span className="badge chain">MARK {fmt(mark)}</span>
+        </div>
+        <Chart mark={mark} entry={pos.entry} liq={eco.liqPrice} />
+      </section>
+
       <main className="grid">
         {/* LEFT: private */}
         <div className="panel notch">
@@ -156,10 +199,10 @@ export default function App() {
           </div>
 
           <div className="fields">
-            <Field label="SIZE (contracts)" v={pos.size} on={setField("size")} step={0.1} />
-            <Field label="ENTRY PRICE" v={pos.entry} on={setField("entry")} step={10} />
-            <Field label="COLLATERAL (USDC)" v={pos.collateral} on={setField("collateral")} step={50} />
-            <Field label="MAINT. MARGIN (bps)" v={pos.mmrBps} on={setField("mmrBps")} step={50} />
+            <NumberField label="SIZE (contracts)" v={pos.size} set={setNum("size")} step={0.1} />
+            <NumberField label="ENTRY PRICE" v={pos.entry} set={setNum("entry")} step={10} />
+            <NumberField label="COLLATERAL (USDC)" v={pos.collateral} set={setNum("collateral")} step={50} />
+            <NumberField label="MAINT. MARGIN (bps)" v={pos.mmrBps} set={setNum("mmrBps")} step={50} />
           </div>
 
           <div className="stats">
@@ -173,13 +216,18 @@ export default function App() {
 
           <div className="actions">
             <button className="btn solid" onClick={openPosition} disabled={busy !== null}>
-              {busy === "open" ? "OPENING..." : opened ? "RE-OPEN POSITION" : "OPEN POSITION"}
+              <span>{busy === "open" ? "OPENING..." : opened ? "RE-OPEN POSITION" : "OPEN POSITION"}</span>
+              <span className="arw" aria-hidden>&#8594;</span>
             </button>
             <button className="btn solid" onClick={proveSolvency} disabled={busy !== null || !opened}>
-              {busy === "solvent" ? "PROVING..." : "PROVE SOLVENCY"}
+              <span>{busy === "solvent" ? "PROVING..." : "PROVE SOLVENCY"}</span>
+              <span className="arw" aria-hidden>&#8594;</span>
             </button>
           </div>
-          <p className="fine">These numbers never leave your browser. Only the proof is sent.</p>
+          <p className="fine">
+            These numbers never leave your browser. Only the proof is signed with Freighter and
+            sent to Stellar testnet.
+          </p>
         </div>
 
         {/* RIGHT: on-chain */}
@@ -232,15 +280,20 @@ export default function App() {
                 <span className="cv mono">{fmt(Number(proof.price) / 1_000_000)}</span>
               </div>
               <div className="chainrow">
-                <span className="ck">TX (SIMULATED)</span>
-                <span className="cv mono">{short(fakeTx(proof), 10, 8)}</span>
+                <span className="ck">STELLAR TX</span>
+                {proofTx ? (
+                  <a className="cv mono txlink" href={explorerTx(proofTx)} target="_blank" rel="noreferrer">
+                    {short(proofTx, 8, 8)}
+                  </a>
+                ) : (
+                  <span className="cv mono">{status === "liquidatable" ? "N/A (underwater)" : "-"}</span>
+                )}
               </div>
             </div>
           )}
           <p className="fine">
-            Proof verified on-chain with native BLS12-381 pairing. The contract is live on
-            Stellar testnet; this UI proves in-browser and the full settlement flow runs on-chain
-            via the repo scripts (browser submit is the next step).
+            Proof verified on-chain with native BLS12-381 pairing on the deployed Soroban contract.
+            Successful actions link to the real transaction on stellar.expert.
           </p>
         </div>
       </main>
@@ -266,6 +319,7 @@ export default function App() {
                 setMark(Number(e.target.value));
                 setStatus("none");
                 setProof(null);
+                setProofTx(null);
               }}
             />
             <div className="scale">
@@ -302,7 +356,17 @@ export default function App() {
           {log.map((l, i) => (
             <div key={i} className={`logline ${l.kind}`}>
               <span className="ts">{l.kind === "zk" ? "ZK" : l.kind === "ok" ? "OK" : l.kind === "warn" ? "!!" : ">>"}</span>
-              {l.t}
+              <span>
+                {l.t}
+                {l.href && (
+                  <>
+                    {" "}
+                    <a className="txlink" href={l.href} target="_blank" rel="noreferrer">
+                      view tx
+                    </a>
+                  </>
+                )}
+              </span>
             </div>
           ))}
         </div>
@@ -317,21 +381,34 @@ export default function App() {
   );
 }
 
-function Field({
+function NumberField({
   label,
   v,
-  on,
+  set,
   step,
 }: {
   label: string;
   v: number;
-  on: (e: ChangeEvent<HTMLInputElement>) => void;
+  set: (n: number) => void;
   step: number;
 }) {
   return (
     <label className="field">
       <span>{label}</span>
-      <input type="number" value={v} step={step} onChange={on} />
+      <div className="stepper">
+        <button type="button" className="dec" aria-label={`decrease ${label}`} onClick={() => set(round4(Math.max(0, v - step)))}>
+          &#8722;
+        </button>
+        <input
+          type="number"
+          value={v}
+          step={step}
+          onChange={(e) => set(Number(e.target.value))}
+        />
+        <button type="button" className="inc" aria-label={`increase ${label}`} onClick={() => set(round4(v + step))}>
+          +
+        </button>
+      </div>
     </label>
   );
 }

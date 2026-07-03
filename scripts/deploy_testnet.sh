@@ -22,7 +22,8 @@ node -e "const p=require('./build/payload.json');require('fs').writeFileSync('bu
 echo "==> deploy"
 CID=$(stellar contract deploy --wasm "$WASM" --source "$ID" --network "$NET")
 echo "$CID" > build/contract_id.txt
-printf 'VITE_CONTRACT_ID=%s\nVITE_NETWORK=%s\n' "$CID" "$NET" > frontend/.env
+printf 'NEXT_PUBLIC_CONTRACT_ID=%s\nNEXT_PUBLIC_NETWORK=%s\nNEXT_PUBLIC_RPC_URL=%s\n' \
+  "$CID" "$NET" "https://soroban-testnet.stellar.org" > frontend/.env.local
 
 echo "==> init (store verification key on-chain)"
 stellar contract invoke --id "$CID" --source "$ID" --network "$NET" -- init --vk-file-path build/vk.json >/dev/null

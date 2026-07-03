@@ -1,6 +1,6 @@
-// Client-side Groth16 prover. Runs snarkjs (loaded via CDN in index.html) in
-// the browser so the secret position never leaves the device. Only the proof
-// and its public signals are produced.
+// Client-side Groth16 prover. Runs snarkjs (loaded via CDN) in the browser so
+// the secret position never leaves the device. Only the proof and its public
+// signals are produced.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare global {
   interface Window {
@@ -70,10 +70,6 @@ export function economics(pos: Position, price: number) {
   const equity = pos.collateral + pnl;
   const maintenance = (pos.size * price * pos.mmrBps) / 10_000;
   const solvent = equity >= maintenance;
-  // price at which equity == maintenance (long): p* = (mmr*... ) solve
-  // equity(p) = collateral + size*(p-entry); maint(p) = size*p*mmr/1e4
-  // collateral + size*p - size*entry = size*p*mmr/1e4
-  // p*(size - size*mmr/1e4) = size*entry - collateral
   const denom = pos.size * (1 - pos.mmrBps / 10_000);
   const liqPrice = denom > 0 ? (pos.size * pos.entry - pos.collateral) / denom : 0;
   return { pnl, equity, maintenance, solvent, liqPrice };
