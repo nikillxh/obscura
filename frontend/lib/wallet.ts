@@ -5,6 +5,7 @@ import {
   signTransaction as freighterSign,
 } from "@stellar/freighter-api";
 
+// True if the Freighter extension is installed and reachable.
 export async function hasFreighter(): Promise<boolean> {
   try {
     const r = await isConnected();

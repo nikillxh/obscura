@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 
 const links = [
@@ -8,12 +9,13 @@ const links = [
   { href: "/docs", label: "Docs" },
 ];
 
+// Top navigation: brand, Trade/Docs links (with the active one highlighted), and a testnet badge.
 export default function Navbar() {
   const path = usePathname();
   return (
     <nav className="nav">
       <Link href="/" className="brand">
-        <span className="mark" aria-hidden />
+        <Image className="logo" src="/logo.png" alt="ZKLeverage" width={30} height={30} priority />
         <span className="word">OBSCURA</span>
         <span className="tag">/ ZK LEVERAGE</span>
       </Link>

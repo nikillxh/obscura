@@ -16,10 +16,20 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://zkleverage.vercel.app"),
   title: "Obscura / ZK Leverage",
   description: "Confidential perpetuals on Stellar. Prove solvency, hide your position.",
+  openGraph: {
+    title: "Obscura / ZK Leverage",
+    description: "Confidential perpetuals on Stellar. Prove solvency, hide your position.",
+    url: "https://zkleverage.vercel.app",
+    siteName: "ZKLeverage",
+    images: ["/logo.png"],
+  },
+  icons: { icon: "/icon.png" },
 };
 
+// App shell: loads fonts + snarkjs (before hydration so the prover is ready), then renders the navbar and page.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">

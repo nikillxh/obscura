@@ -14,6 +14,7 @@ use soroban_sdk::{
 use crate::testdata::{G1c, G2c, ProofData, LIQ, SOLVENT, VK};
 use crate::{Error, Obscura, ObscuraClient, Proof, VerificationKey};
 
+// Build a Soroban G1 point from decimal (x, y) test coordinates.
 fn g1(env: &Env, c: &G1c) -> G1Affine {
     let p = ark_bls12_381::G1Affine::new(Fq::from_str(c.x).unwrap(), Fq::from_str(c.y).unwrap());
     let mut buf = [0u8; G1_SERIALIZED_SIZE];
@@ -21,6 +22,7 @@ fn g1(env: &Env, c: &G1c) -> G1Affine {
     G1Affine::from_array(env, &buf)
 }
 
+// Build a Soroban G2 point from decimal Fp2 test coordinates.
 fn g2(env: &Env, c: &G2c) -> G2Affine {
     let x = Fq2::new(Fq::from_str(c.x0).unwrap(), Fq::from_str(c.x1).unwrap());
     let y = Fq2::new(Fq::from_str(c.y0).unwrap(), Fq::from_str(c.y1).unwrap());
@@ -30,6 +32,7 @@ fn g2(env: &Env, c: &G2c) -> G2Affine {
     G2Affine::from_array(env, &buf)
 }
 
+// Parse a decimal field element into a big-endian U256 public signal.
 fn u256(env: &Env, dec: &str) -> U256 {
     let f = ark_bls12_381::Fr::from_str(dec).unwrap();
     let mut be = f.into_bigint().to_bytes_be(); // canonical big-endian
@@ -39,6 +42,7 @@ fn u256(env: &Env, dec: &str) -> U256 {
     U256::from_be_bytes(env, &Bytes::from_slice(env, &b32))
 }
 
+// Assemble the verification key from the generated test constants.
 fn vk(env: &Env) -> VerificationKey {
     let mut ic = Vec::new(env);
     for c in VK.ic {
@@ -53,10 +57,12 @@ fn vk(env: &Env) -> VerificationKey {
     }
 }
 
+// Convert a stored proof's coordinates into a contract Proof.
 fn proof(env: &Env, p: &ProofData) -> Proof {
     Proof { a: g1(env, &p.a), b: g2(env, &p.b), c: g1(env, &p.c) }
 }
 
+// Convert a proof's public signals into the contract's Vec<U256>.
 fn signals(env: &Env, p: &ProofData) -> Vec<U256> {
     let mut v = Vec::new(env);
     for s in p.pub_signals {
@@ -73,6 +79,7 @@ fn price(env: &Env) -> U256 {
     u256(env, SOLVENT.pub_signals[2])
 }
 
+// Register the contract, store the VK, and open a position for a fresh owner.
 fn setup(env: &Env) -> (ObscuraClient<'_>, Address) {
     env.mock_all_auths();
     let client = ObscuraClient::new(env, &env.register(Obscura {}, ()));

@@ -22,19 +22,22 @@ interface LogItem {
   href?: string;
 }
 
+// Middle-truncate long strings (addresses, hashes) as head...tail.
 const short = (s: string, head = 10, tail = 6) =>
   s.length > head + tail ? `${s.slice(0, head)}...${s.slice(-tail)}` : s;
 
 const fmt = (n: number) =>
-  n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 0 });
+  n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 0 }); // human-readable number
 
-const round4 = (n: number) => Number(n.toFixed(4));
+const round4 = (n: number) => Number(n.toFixed(4)); // kill float dust from stepper math
 
+// Pull a readable message out of any thrown error and cap its length for the log.
 const errMsg = (e: unknown) => {
   const m = (e as Error)?.message ?? String(e);
   return m.length > 160 ? m.slice(0, 157) + "..." : m;
 };
 
+// The trade page: private inputs + browser proving on the left, on-chain view and liquidation on the right.
 export default function TradePage() {
   const [pos, setPos] = useState<Position>(DEFAULT_POS);
   const [mark, setMark] = useState(3142);
@@ -54,9 +57,11 @@ export default function TradePage() {
     currentAddress().then((a) => a && setWallet(a));
   }, []);
 
+  // Prepend an entry to the activity log (kept to the last 8).
   const say = (t: string, kind: LogItem["kind"] = "info", href?: string) =>
     setLog((l) => [{ t, kind, href }, ...l].slice(0, 8));
 
+  // Update one position field and clear any stale proof/status (inputs changed).
   const setNum = (k: keyof Position) => (n: number) => {
     setPos((p) => ({ ...p, [k]: n }));
     setStatus("none");
@@ -64,6 +69,7 @@ export default function TradePage() {
     setProofTx(null);
   };
 
+  // Ask Freighter for the address; log success or the failure reason.
   const connect = async () => {
     try {
       const addr = await connectWallet();
@@ -76,6 +82,7 @@ export default function TradePage() {
     }
   };
 
+  // Connect if needed, prove the commitment in-browser, then store it on-chain.
   const openPosition = async () => {
     let w = wallet;
     if (!w) {
@@ -102,6 +109,7 @@ export default function TradePage() {
     }
   };
 
+  // Prove solvency in-browser; if solvent, verify it on-chain, otherwise flag as liquidatable.
   const proveSolvency = async () => {
     if (!wallet || !opened) return;
     setBusy("solvent");
@@ -133,6 +141,7 @@ export default function TradePage() {
     }
   };
 
+  // Set the crash price, then submit the underwater proof to liquidate on-chain.
   const liquidate = async () => {
     if (!wallet || !proof || proof.solvent) return;
     setBusy("liquidate");
@@ -381,6 +390,7 @@ export default function TradePage() {
   );
 }
 
+// Labeled numeric input with custom -/+ stepper buttons (native spinners are hidden in CSS).
 function NumberField({
   label,
   v,
@@ -413,6 +423,7 @@ function NumberField({
   );
 }
 
+// One labeled metric cell, optionally tinted up (green) or down (red).
 function Stat({ k, v, tone }: { k: string; v: string; tone?: "up" | "down" }) {
   return (
     <div className="stat">

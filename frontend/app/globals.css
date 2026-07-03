@@ -119,6 +119,13 @@ body {
   text-decoration: none;
   color: var(--text);
 }
+.brand .logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 0 10px rgba(255, 229, 0, 0.35));
+}
 .brand .mark {
   width: 20px;
   height: 20px;

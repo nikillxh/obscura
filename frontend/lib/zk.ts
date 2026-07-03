@@ -28,8 +28,10 @@ export interface ProofResult {
   mmrBps: string; // publicSignals[3]
 }
 
-const scaled = (n: number) => BigInt(Math.round(n * SCALE)).toString();
+const scaled = (n: number) => BigInt(Math.round(n * SCALE)).toString(); // float -> 1e6 fixed-point string
 
+// Prove in-browser that this position is solvent at `price`, returning the proof,
+// its public signals, and a local verify check. Secrets never leave this function.
 export async function proveMargin(pos: Position, price: number): Promise<ProofResult> {
   const snarkjs = window.snarkjs;
   if (!snarkjs) throw new Error("snarkjs not loaded");

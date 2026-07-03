@@ -6,12 +6,15 @@ const CONTRACT_ID = process.env.NEXT_PUBLIC_CONTRACT_ID || networks.testnet.cont
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL || "https://soroban-testnet.stellar.org";
 const PASSPHRASE = process.env.NEXT_PUBLIC_NETWORK_PASSPHRASE || networks.testnet.networkPassphrase;
 
+// stellar.expert link for a transaction hash.
 export const explorerTx = (hash: string) =>
   `https://stellar.expert/explorer/testnet/tx/${hash}`;
 
+// stellar.expert link for the deployed contract.
 export const explorerContract = () =>
   `https://stellar.expert/explorer/testnet/contract/${CONTRACT_ID}`;
 
+// A bindings client bound to this wallet, signing through Freighter.
 function makeClient(publicKey: string) {
   return new Client({
     contractId: CONTRACT_ID,
@@ -34,7 +37,7 @@ function txHash(sent: any): string {
 }
 
 const SCALE = 1_000_000;
-const toU256Price = (mark: number) => BigInt(Math.round(mark * SCALE));
+const toU256Price = (mark: number) => BigInt(Math.round(mark * SCALE)); // mark -> 1e6-scaled oracle value
 
 export interface OnChain {
   open(commitment: string, collateral: number): Promise<string>;
@@ -54,6 +57,7 @@ export function onChain(wallet: string): OnChain {
     return txHash(sent);
   };
   return {
+    // Store the position's commitment + collateral on-chain (size/entry stay hidden).
     async open(commitment, collateral) {
       const tx = await client.open({
         owner: wallet,
@@ -62,10 +66,12 @@ export function onChain(wallet: string): OnChain {
       });
       return send(tx);
     },
+    // Update the mock oracle price the proof will be checked against.
     async setPrice(mark) {
       const tx = await client.set_price({ price: toU256Price(mark) });
       return send(tx);
     },
+    // Submit the solvency proof; the contract verifies it and records the solvent bit.
     async proveSolvent(proof, publicSignals) {
       const tx = await client.prove_solvent({
         owner: wallet,
@@ -74,6 +80,7 @@ export function onChain(wallet: string): OnChain {
       });
       return send(tx);
     },
+    // Submit an underwater proof to liquidate `owner`; caller becomes the liquidator.
     async liquidate(owner, proof, publicSignals) {
       const tx = await client.liquidate({
         owner,

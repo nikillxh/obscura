@@ -16,6 +16,7 @@ const nav = [
   { id: "faq", label: "FAQ" },
 ];
 
+// User-facing guide: sticky section nav plus overview, how-it-works, steps, and FAQ.
 export default function DocsPage() {
   return (
     <div className="app">

@@ -42,6 +42,7 @@ function history(base: number): CandlestickData[] {
   return out;
 }
 
+// OBSCURA-PERP candles: seeded history built once, last candle + MARK/ENTRY/LIQ lines follow props.
 export default function Chart({ mark, entry, liq }: { mark: number; entry: number; liq: number }) {
   const box = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
