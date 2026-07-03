@@ -67,7 +67,7 @@ The chain learns only a solvent bit + a Poseidon commitment.
   `contracts/obscura/target/wasm32v1-none/release/obscura_contract.wasm`.
 - Noir (`~/.nargo`), foundry, docker all present if needed later.
 
-## Honest mocks / limits
+## Known limitations
 
 - Oracle mocked (`set_price`). Long-only. UI settlement simulated (no deployed
   contract yet). Trusted setup is single-contributor demo. Liquidation uses

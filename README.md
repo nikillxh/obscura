@@ -12,9 +12,9 @@ never your position.
 
 [**Live app →**](https://zkleverage.vercel.app) &nbsp;·&nbsp;
 [**Contract on testnet →**](https://stellar.expert/explorer/testnet/contract/CCKPXUVDZYB4W5ECJUSOYTEV7DAKFOZNFHTZ6FY36HVNJAIAZZEGR3RH) &nbsp;·&nbsp;
-[**Demo video →**](https://youtu.be/REPLACE_WITH_VIDEO_ID)
+[**Demo video →**](https://youtu.be/RNke8-dEcz8)
 
-Built for the "Real-World ZK on Stellar" hackathon.
+Confidential perpetuals on Stellar, live on testnet with on-chain zero-knowledge verification.
 
 ![Obscura UI](frontend/e2e-solvent.png)
 
@@ -30,13 +30,11 @@ Built for the "Real-World ZK on Stellar" hackathon.
 | Smart contract (testnet) | [`CCKPXUVD…GR3RH`](https://stellar.expert/explorer/testnet/contract/CCKPXUVDZYB4W5ECJUSOYTEV7DAKFOZNFHTZ6FY36HVNJAIAZZEGR3RH) |
 | Prove-solvency tx | [`e94e577b…`](https://stellar.expert/explorer/testnet/tx/e94e577b18f2d86d82ffce845ae8fb02c1db702fca72330e2ca5a6d99b80aae9) |
 | Liquidation tx | [`4ac4b09a…`](https://stellar.expert/explorer/testnet/tx/4ac4b09aadff30fd200bc22120126b6f5679408fd431113271476540b5c27409) |
-| Demo video | https://youtu.be/REPLACE_WITH_VIDEO_ID |
-
-> Replace `REPLACE_WITH_VIDEO_ID` with the recorded walkthrough once uploaded.
+| Demo video | https://youtu.be/RNke8-dEcz8 |
 
 ---
 
-## Why this is interesting
+## Motivation
 
 Public order books leak everything: your size, your entry, and therefore your
 liquidation level. On a transparent chain, anyone can see when you are about to
@@ -167,12 +165,12 @@ Every layer is tested:
 The commitment `31737245745854...` is identical across the circuit, the contract
 tests and the browser, which shows the same position binds end to end.
 
-## Honest limitations (work in progress)
+## Limitations
 
 - **Oracle is mocked.** `set_price` sets the mark price directly. Production
   would read a feed such as Reflector and bind freshness.
 - **Long-only.** Shorts (negative size) need signed handling in the circuit;
-  omitted for the hackathon window.
+  omitted from the current scope.
 - **Trusted setup is a demo ceremony** (single contributor). A real deployment
   needs a proper multi-party ceremony.
 - **Liquidation proof** uses the position secrets to prove `solvent == 0`. A
