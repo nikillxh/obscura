@@ -1,4 +1,4 @@
-# Obscura — Architecture
+# Obscura - Architecture
 
 ## Overview
 
@@ -9,11 +9,11 @@ Soroban contract using Stellar's native BLS12-381 pairing host functions.
 
 Three components, one shared circuit:
 
-1. **Circuit** (`circuits/margin.circom`) — defines what "solvent" means and
+1. **Circuit** (`circuits/margin.circom`) - defines what "solvent" means and
    binds the secret position to a Poseidon commitment.
-2. **Prover** (`frontend/src/zk.ts`, snarkjs) — runs in the browser so secrets
+2. **Prover** (`frontend/src/zk.ts`, snarkjs) - runs in the browser so secrets
    never leave the client.
-3. **Verifier + settlement** (`contracts/obscura`) — verifies the proof on-chain
+3. **Verifier + settlement** (`contracts/obscura`) - verifies the proof on-chain
    and updates state (open / prove solvency / liquidate).
 
 ## Data flow

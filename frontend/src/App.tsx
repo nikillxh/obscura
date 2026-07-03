@@ -238,8 +238,9 @@ export default function App() {
             </div>
           )}
           <p className="fine">
-            Verified with the on-chain <b>groth16_verifier</b> pattern (native BLS12-381 pairing).
-            Settlement is simulated in this demo; see README to point at a deployed testnet contract.
+            Proof verified on-chain with native BLS12-381 pairing. The contract is live on
+            Stellar testnet; this UI proves in-browser and the full settlement flow runs on-chain
+            via the repo scripts (browser submit is the next step).
           </p>
         </div>
       </main>

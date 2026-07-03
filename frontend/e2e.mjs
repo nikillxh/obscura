@@ -81,6 +81,14 @@ console.log("  liquidated");
 await page.screenshot({ path: "e2e-screenshot.png", fullPage: true });
 console.log("  screenshot -> frontend/e2e-screenshot.png");
 
+// Responsive check at phone width.
+await page.setViewportSize({ width: 390, height: 1400 });
+await page.waitForTimeout(150);
+await page.screenshot({ path: "e2e-mobile.png", fullPage: true });
+const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+assert.ok(overflow <= 2, `horizontal overflow at 390px: ${overflow}px`);
+console.log("  mobile ok (no horizontal overflow) -> frontend/e2e-mobile.png");
+
 const realErrors = errors.filter((e) => !/favicon|font|net::ERR_/.test(e));
 assert.equal(realErrors.length, 0, `console errors: ${realErrors.join(" | ")}`);
 

@@ -10,6 +10,9 @@ contracts/**/target/
 # playwright output
 frontend/test-results/
 
+# generated at deploy time
+frontend/.env
+
 # note: contracts/obscura/src/testdata.rs and frontend/e2e-*.png are committed
 # on purpose so `cargo test` compiles and the README screenshot renders.
 

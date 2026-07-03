@@ -121,6 +121,53 @@ fn liquidate_rejected_when_solvent() {
     assert_eq!(res, Err(Ok(Error::StillSolvent)));
 }
 
+// Emit build/payload.json (hex-encoded VK + proof points, decimal signals) so
+// the deploy/invoke bash scripts can pass them to `stellar contract invoke`.
+// Run with: cargo test dump_payload -- --ignored --nocapture
+#[test]
+#[ignore]
+fn dump_payload() {
+    use std::string::{String, ToString};
+    use std::vec::Vec as V;
+    let env = Env::default();
+    let hx = |b: &[u8]| -> String {
+        let mut s = String::new();
+        for x in b {
+            s.push_str(&std::format!("{:02x}", x));
+        }
+        s
+    };
+    let g1h = |c: &G1c| hx(&g1(&env, c).to_array());
+    let g2h = |c: &G2c| hx(&g2(&env, c).to_array());
+    let ic: V<String> = VK.ic.iter().map(|c| std::format!("\"{}\"", g1h(c))).collect();
+    let proof_json = |p: &ProofData| {
+        let sigs: V<String> = p.pub_signals.iter().map(|s| std::format!("\"{}\"", s)).collect();
+        std::format!(
+            "{{\"a\":\"{}\",\"b\":\"{}\",\"c\":\"{}\",\"signals\":[{}]}}",
+            g1h(&p.a),
+            g2h(&p.b),
+            g1h(&p.c),
+            sigs.join(",")
+        )
+    };
+    let json = std::format!(
+        "{{\"vk\":{{\"alpha\":\"{}\",\"beta\":\"{}\",\"gamma\":\"{}\",\"delta\":\"{}\",\"ic\":[{}]}},\"solvent\":{},\"liq\":{},\"solvent_price\":\"{}\",\"liq_price\":\"{}\",\"commitment\":\"{}\"}}",
+        g1h(&VK.alpha),
+        g2h(&VK.beta),
+        g2h(&VK.gamma),
+        g2h(&VK.delta),
+        ic.join(","),
+        proof_json(&SOLVENT),
+        proof_json(&LIQ),
+        SOLVENT.pub_signals[2].to_string(),
+        LIQ.pub_signals[2].to_string(),
+        SOLVENT.pub_signals[0].to_string(),
+    );
+    let path = std::format!("{}/../../build/payload.json", env!("CARGO_MANIFEST_DIR"));
+    std::fs::write(&path, json).unwrap();
+    std::println!("wrote {path}");
+}
+
 #[test]
 fn wrong_oracle_price_rejected() {
     let env = Env::default();
